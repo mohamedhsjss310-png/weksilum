@@ -1,0 +1,37 @@
+name: Build weksilum APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+      # Generate a complete Android platform scaffold without overwriting the Dart source or pubspec.
+      - run: flutter create --platforms=android --project-name weksilum --org com.weksilum /tmp/weksilum_scaffold
+      - run: rm -rf android && cp -a /tmp/weksilum_scaffold/android ./android
+      - name: Ensure network permission
+        run: sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weksilum-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
